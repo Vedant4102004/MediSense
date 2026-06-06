@@ -1,10 +1,17 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-<<<<<<< HEAD
 import { Mic, MicOff, PlayCircle, FileText, Brain, Globe, Languages } from "lucide-react";
 import { Card, CardContent } from "../components/ui/card";
 import { Button } from "../components/ui/button";
-import { analyzeVoice, type VoiceAnalysisResult } from "../api/voice";
+import { analyzeVoice, saveVoiceToDashboard, type VoiceAnalysisResult } from "../api/voice";
+
+// TypeScript global window context definitions
+declare global {
+  interface Window {
+    SpeechRecognition?: any;
+    webkitSpeechRecognition?: any;
+  }
+}
 
 // Language detection and multilingual support
 const SUPPORTED_LANGUAGES = [
@@ -22,61 +29,37 @@ const SUPPORTED_LANGUAGES = [
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
 ];
 
-// Medical terms in multiple languages for better recognition
-const MEDICAL_KEYWORDS = {
-  en: ['pain', 'headache', 'fever', 'cough', 'nausea', 'fatigue', 'dizziness', 'chest pain', 'shortness of breath'],
-  es: ['dolor', 'dolor de cabeza', 'fiebre', 'tos', 'náuseas', 'cansancio', 'mareo', 'dolor en el pecho', 'dificultad para respirar'],
-  fr: ['douleur', 'mal de tête', 'fièvre', 'toux', 'nausée', 'fatigue', 'vertige', 'douleur thoracique', 'essoufflement'],
-  de: ['schmerz', 'kopfschmerz', 'fieber', 'husten', 'übelkeit', 'müdigkeit', 'schwindel', 'brustschmerz', 'atemnot'],
-  it: ['dolore', 'mal di testa', 'febbre', 'tosse', 'nausea', 'stanchezza', 'vertigine', 'dolore al petto', 'mancanza di respiro'],
-  pt: ['dor', 'dor de cabeça', 'febre', 'tosse', 'náusea', 'cansaço', 'tontura', 'dor no peito', 'falta de ar'],
-  ru: ['боль', 'головная боль', 'температура', 'кашель', 'тошнота', 'усталость', 'головокружение', 'боль в груди', 'одышка'],
-  zh: ['疼痛', '头痛', '发烧', '咳嗽', '恶心', '疲劳', '头晕', '胸痛', '呼吸困难'],
-  ja: ['痛み', '頭痛', '熱', '咳', '吐き気', '疲労', 'めまい', '胸痛', '呼吸困難'],
-  ko: ['통증', '두통', '열', '기침', '메스꺼움', '피로', '어지럼증', '흉통', '호흡 곤란'],
-  ar: ['ألم', 'صداع', 'حمى', 'سعال', 'غثيان', 'إرهاق', 'دوخة', 'ألم في الصدر', 'ضيق في التنفس'],
-  hi: ['दर्द', 'सिरदर्द', 'बुखार', 'खांसी', 'जी मिचलाना', 'थकान', 'चक्कर आना', 'सीने में दर्द', 'सांस लेने में तकलीफ'],
-};
-=======
-import { Mic, MicOff, PlayCircle, FileText, Brain } from "lucide-react";
-import { Card, CardContent } from "../components/ui/card";
-import { Button } from "../components/ui/button";
-import { analyzeVoice, saveVoiceToDashboard, type VoiceAnalysisResult } from "../api/voice";
->>>>>>> local-changes
-
 export function VoiceAnalyzerPage() {
   const { t } = useTranslation();
+  const [isCompatible, setIsCompatible] = useState<boolean>(true);
   const [isRecording, setIsRecording] = useState(false);
   const [hasRecording, setHasRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
-<<<<<<< HEAD
-=======
   const [transcript, setTranscript] = useState<string>("");
->>>>>>> local-changes
   const [analysisResult, setAnalysisResult] = useState<VoiceAnalysisResult | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [recordError, setRecordError] = useState<string | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-<<<<<<< HEAD
   const [detectedLanguage, setDetectedLanguage] = useState<string>('en');
-  const [selectedLanguage, setSelectedLanguage] = useState<string>('auto');
-  const [transcript, setTranscript] = useState<string>('');
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-=======
   const [selectedLanguage, setSelectedLanguage] = useState<string>("auto");
   const [savingToDashboard, setSavingToDashboard] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recognitionRef = useRef<any>(null);
->>>>>>> local-changes
   const chunksRef = useRef<Blob[]>([]);
+
+  // Web Speech API incompatibility fallback tracker check on mount lifecycle
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setIsCompatible(false);
+      setRecordError("Your browser doesn't support the Web Speech API transcription runtime layer. Continuous real-time dictation is disabled. Please switch to Google Chrome or Apple Safari.");
+    }
+  }, []);
 
   const startRecording = async () => {
     setRecordError(null);
     setAnalysisError(null);
-<<<<<<< HEAD
-=======
     setTranscript("");
->>>>>>> local-changes
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mediaRecorder = new MediaRecorder(stream);
@@ -91,55 +74,32 @@ export function VoiceAnalyzerPage() {
       mediaRecorder.start();
       setIsRecording(true);
       setAnalysisResult(null);
-<<<<<<< HEAD
-=======
 
-      // Start speech recognition for real-time transcription
-      if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
-        const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      // Initialize Web Speech Recognition with defensive wrappers
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
         recognition.continuous = true;
         recognition.interimResults = true;
         
-        // Try multiple language settings for better detection
-        const commonLanguages = ["", "en-US", "es-ES", "fr-FR", "hi-IN", "zh-CN", "ar-SA"];
         const langToUse = selectedLanguage === "auto" ? "" : selectedLanguage;
         recognition.lang = langToUse;
         
-        // Try to get supported languages
-        if (recognition.supportedLanguages) {
-          console.log("Supported languages:", recognition.supportedLanguages);
-        } else {
-          console.log("Browser doesn't expose supported languages, trying common ones");
-        }
-        
-        // Enhanced language detection for auto mode
         if (selectedLanguage === "auto") {
-          // Try multiple languages in sequence to find the best match
           const languagesToTry = ["hi-IN", "es-ES", "fr-FR", "zh-CN", "ar-SA", "en-US"];
           let currentLangIndex = 0;
           
           const tryNextLanguage = () => {
             if (currentLangIndex < languagesToTry.length) {
               recognition.lang = languagesToTry[currentLangIndex];
-              console.log(`Trying language ${currentLangIndex + 1}/${languagesToTry.length}:`, recognition.lang);
               currentLangIndex++;
             }
           };
           
-          recognition.continuous = true;
-          recognition.interimResults = true;
-          recognition.maxAlternatives = 3;
-          
-          // Start with first language
           tryNextLanguage();
-          
-          // Store the function for later use
           (recognition as any).tryNextLanguage = tryNextLanguage;
         } else {
-          // Manual language selection
           recognition.lang = selectedLanguage;
-          console.log("Manual language selected:", selectedLanguage);
         }
 
         let fullTranscript = "";
@@ -148,70 +108,49 @@ export function VoiceAnalyzerPage() {
           let interimTranscript = "";
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const result = event.results[i];
-            const transcript = result[0].transcript;
+            const transcriptText = result[0].transcript;
             const confidence = result[0].confidence;
-            const detectedLang = result[0].lang || recognition.lang;
             
             if (result.isFinal) {
-              fullTranscript += transcript + " ";
+              fullTranscript += transcriptText + " ";
               
-              // In auto mode, check if we got meaningful transcription
-              if (selectedLanguage === "auto") {
-                console.log(`Auto mode - Trying ${recognition.lang}: "${transcript}" (Confidence: ${confidence})`);
-                
-                // If we got good confidence and meaningful content, stick with this language
-                if (confidence >= 0.7 && transcript.trim().length > 2) {
-                  console.log(`✅ Good match found in ${recognition.lang} - confidence: ${confidence}`);
-                  // Keep this language for future recognition
-                } else if (confidence < 0.3) {
-                  // Very low confidence, try next language
-                  console.log(`❌ Very low confidence in ${recognition.lang}, trying next...`);
-                  const tryNext = (recognition as any).tryNextLanguage;
-                  if (tryNext) {
-                    recognition.stop();
-                    setTimeout(() => {
-                      tryNext();
-                      recognition.start();
-                    }, 100);
-                    return;
-                  }
+              if (selectedLanguage === "auto" && confidence < 0.3) {
+                const tryNext = (recognition as any).tryNextLanguage;
+                if (tryNext) {
+                  recognition.stop();
+                  setTimeout(() => {
+                    tryNext();
+                    try { recognition.start(); } catch (e) {}
+                  }, 100);
+                  return;
                 }
               }
             } else {
-              interimTranscript += transcript;
+              interimTranscript += transcriptText;
             }
           }
           setTranscript(fullTranscript + interimTranscript);
-          
-          // Log for debugging
-          if (selectedLanguage === "auto") {
-            console.log(`Current language: ${recognition.lang} | Transcript: "${fullTranscript + interimTranscript}"`);
-          }
         };
 
         recognition.onerror = (event: any) => {
-          console.error("Speech recognition error:", event.error);
-          if (event.error === "no-speech") {
-            // Try next language if no speech detected
-            if (selectedLanguage === "auto") {
-              console.log("No speech detected, trying next language...");
-              const tryNext = (recognition as any).tryNextLanguage;
-              if (tryNext) {
-                recognition.stop();
-                setTimeout(() => {
-                  tryNext();
-                  recognition.start();
-                }, 100);
-                return;
-              }
+          console.error("Speech recognition engine failure exception:", event.error);
+          if (event.error === "no-speech" && selectedLanguage === "auto") {
+            const tryNext = (recognition as any).tryNextLanguage;
+            if (tryNext) {
+              recognition.stop();
+              setTimeout(() => {
+                tryNext();
+                try { recognition.start(); } catch (e) {}
+              }, 100);
+              return;
             }
           }
-          setIsRecording(false);
-          setRecordError(`Speech recognition error: ${event.error}`);
+          if (event.error === "not-allowed") {
+            setRecordError("Microphone hardware access blocked. Please adjust browser dynamic privacy settings.");
+          }
         };
 
         recognition.onend = () => {
-          // Restart recognition if still recording
           if (isRecording) {
             try {
               recognition.start();
@@ -224,7 +163,6 @@ export function VoiceAnalyzerPage() {
         recognition.start();
         recognitionRef.current = recognition;
       }
->>>>>>> local-changes
     } catch (err) {
       console.error("Microphone access failed", err);
       setRecordError("Microphone access denied or unavailable. Please allow microphone access and try again.");
@@ -238,14 +176,10 @@ export function VoiceAnalyzerPage() {
       setIsRecording(false);
       setHasRecording(true);
     }
-<<<<<<< HEAD
-=======
-    // Stop speech recognition
     if (recognitionRef.current) {
       recognitionRef.current.stop();
       recognitionRef.current = null;
     }
->>>>>>> local-changes
   };
 
   const toggleRecording = () => {
@@ -254,38 +188,20 @@ export function VoiceAnalyzerPage() {
   };
 
   const handleAnalyze = async () => {
-<<<<<<< HEAD
-    if (!audioBlob) return;
-=======
     if (!audioBlob && !transcript) {
       setAnalysisError("No recording or transcript available. Please record again.");
       return;
     }
->>>>>>> local-changes
     setAnalysisError(null);
     setAnalyzing(true);
     setAnalysisResult(null);
     try {
-<<<<<<< HEAD
-      // Enhanced analysis with language detection
-      const result = await analyzeVoice(audioBlob, selectedLanguage === 'auto' ? undefined : selectedLanguage);
+      const detectedLang = recognitionRef.current?.lang || "auto";
+      const result = await analyzeVoice(audioBlob || new Blob(), detectedLang, transcript);
       setAnalysisResult(result);
-      
-      // Simulate language detection and transcript
-      if (selectedLanguage === 'auto') {
-        // Detect language from medical keywords
-        const detectedLang = detectLanguageFromTranscript(result.transcript || '');
-        setDetectedLanguage(detectedLang);
+      if (selectedLanguage === 'auto' && result.detectedLanguage) {
+        setDetectedLanguage(result.detectedLanguage);
       }
-      
-      setTranscript(result.transcript || '');
-=======
-      // Get detected language from speech recognition or use auto-detection
-      const detectedLanguage = recognitionRef.current?.lang || "auto";
-      console.log("Analyzing with language:", detectedLanguage, "Transcript:", transcript);
-      const result = await analyzeVoice(audioBlob || new Blob(), detectedLanguage, transcript);
-      setAnalysisResult(result);
->>>>>>> local-changes
     } catch (err) {
       console.error("Analysis failed", err);
       setAnalysisError("Analysis failed. Please check your connection and try again, or record again.");
@@ -294,23 +210,6 @@ export function VoiceAnalyzerPage() {
     }
   };
 
-<<<<<<< HEAD
-  // Helper function to detect language from transcript
-  const detectLanguageFromTranscript = (text: string): string => {
-    const lowerText = text.toLowerCase();
-    let maxMatches = 0;
-    let detectedLang = 'en';
-    
-    for (const [lang, keywords] of Object.entries(MEDICAL_KEYWORDS)) {
-      const matches = keywords.filter(keyword => lowerText.includes(keyword)).length;
-      if (matches > maxMatches) {
-        maxMatches = matches;
-        detectedLang = lang;
-      }
-    }
-    
-    return detectedLang;
-=======
   const handleSaveToDashboard = async () => {
     if (!analysisResult) {
       setAnalysisError("No analysis result to save. Please analyze your voice first.");
@@ -319,10 +218,8 @@ export function VoiceAnalyzerPage() {
     setSavingToDashboard(true);
     setAnalysisError(null);
     try {
-      // Generate a unique ID for this analysis
       const analysisId = `voice-${Date.now()}`;
       await saveVoiceToDashboard(analysisId);
-      // Show success message (you could add a toast notification here)
       console.log("Voice analysis saved to dashboard");
     } catch (err) {
       console.error("Failed to save to dashboard:", err);
@@ -330,12 +227,10 @@ export function VoiceAnalyzerPage() {
     } finally {
       setSavingToDashboard(false);
     }
->>>>>>> local-changes
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-emerald-50 relative">
-      {/* Background Pattern */}
       <div className="absolute inset-0 opacity-5" style={{
         backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23047857' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v6h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
       }}></div>
@@ -344,73 +239,44 @@ export function VoiceAnalyzerPage() {
         {/* Header */}
         <div className="text-center mb-12">
           <div className="inline-block bg-gradient-to-r from-blue-600 to-emerald-600 text-white px-6 py-2 rounded-full text-sm font-bold mb-6 shadow-lg">
-<<<<<<< HEAD
             <Languages className="inline-block size-4 mr-2" />
             {t("voice.aiVoiceAnalysis")} - Multilingual
           </div>
           <h1 className="text-5xl font-bold text-slate-800 mb-4">{t("voice.voiceSymptomAnalyzer")}</h1>
           <p className="text-xl text-slate-600 mb-4">{t("voice.voiceSymptomDesc")}</p>
-          <p className="text-lg text-slate-500">Supports 12+ languages with automatic detection</p>
+          <p className="text-sm font-medium text-slate-500">Supports 12+ languages with automatic browser detection</p>
         </div>
 
-        {/* Language Selector */}
+        {/* ⚠️ Dynamic Incompatibility Guard Banner */}
+        {!isCompatible && (
+          <div className="max-w-2xl mx-auto mb-8 p-4 bg-amber-50 border-l-4 border-amber-500 rounded-r-lg text-amber-800 flex items-start gap-3 shadow-md animate-fade-in">
+            <span className="text-xl">⚠️</span>
+            <div>
+              <p className="font-bold text-base">Browser Incompatibility Notice</p>
+              <p className="text-sm mt-0.5 font-medium text-amber-700">
+                Your browser runtime environment lacks native support for the Web Speech API. Real-time transcription layouts will be locked, but raw audio analysis may still be submitted.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Language Selector Card */}
         <Card className="border-2 border-blue-100 shadow-lg mb-8">
           <CardContent className="p-6">
-            <div className="flex items-center gap-4">
-              <Globe className="size-5 text-blue-600" />
-              <div className="flex-1">
+            <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
+              <Globe className="size-5 text-blue-600 mt-1 md:mt-0" />
+              <div className="flex-1 w-full">
                 <label className="block text-sm font-medium text-slate-700 mb-2">
                   Select Language (Auto-detect available)
-                </label>
-                <select
-                  value={selectedLanguage}
-                  onChange={(e) => setSelectedLanguage(e.target.value)}
-                  className="w-full md:w-auto px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  <option value="auto">🌐 Auto-detect</option>
-                  {SUPPORTED_LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.nativeName} ({lang.name})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {detectedLanguage !== 'en' && (
-                <div className="text-sm bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">
-                  Detected: {SUPPORTED_LANGUAGES.find(l => l.code === detectedLanguage)?.nativeName || detectedLanguage}
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-=======
-            {t("voice.aiVoiceAnalysis")}
-          </div>
-          <h1 className="text-5xl font-bold text-slate-800 mb-4">{t("voice.voiceSymptomAnalyzer")}</h1>
-          <p className="text-xl text-slate-600">{t("voice.voiceSymptomDesc")}</p>
-        </div>
-
->>>>>>> local-changes
-        {/* Recording Interface */}
-        <Card className="border-2 border-emerald-100 shadow-2xl mb-12">
-          <CardContent className="p-12">
-            <div className="flex flex-col items-center">
-<<<<<<< HEAD
-=======
-              {/* Language Selector */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  {t("voice.selectLanguage") || "Select Language"}
                 </label>
                 <div className="flex gap-2">
                   <select
                     value={selectedLanguage}
                     onChange={(e) => setSelectedLanguage(e.target.value)}
-                    className="flex-1 px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    disabled={isRecording}
+                    className="w-full md:w-auto px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    disabled={isRecording || !isCompatible}
                   >
-                    <option value="auto">Auto-detect</option>
+                    <option value="auto">🌐 Auto-detect</option>
                     <option value="en-US">English (US)</option>
                     <option value="es-ES">Español</option>
                     <option value="fr-FR">Français</option>
@@ -418,14 +284,12 @@ export function VoiceAnalyzerPage() {
                     <option value="zh-CN">中文 (Chinese)</option>
                     <option value="ar-SA">العربية (Arabic)</option>
                   </select>
-                  {selectedLanguage === "auto" && (
+                  {selectedLanguage === "auto" && isCompatible && (
                     <button
                       onClick={() => {
-                        // Manually trigger language cycling
                         if (recognitionRef.current) {
                           const tryNext = (recognitionRef.current as any).tryNextLanguage;
                           if (tryNext) {
-                            console.log("Manually cycling to next language...");
                             recognitionRef.current.stop();
                             setTimeout(() => {
                               tryNext();
@@ -435,78 +299,67 @@ export function VoiceAnalyzerPage() {
                         }
                       }}
                       disabled={!isRecording}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 text-sm font-medium"
+                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 text-sm font-medium transition-all"
                     >
                       Try Next Language
                     </button>
                   )}
                 </div>
               </div>
+              {selectedLanguage === "auto" && detectedLanguage !== 'en' && (
+                <div className="text-sm bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full font-medium">
+                  Detected Matrix: {SUPPORTED_LANGUAGES.find(l => l.code === detectedLanguage)?.nativeName || detectedLanguage}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
->>>>>>> local-changes
-              {/* Microphone Button */}
+        {/* Recording Interface */}
+        <Card className="border-2 border-emerald-100 shadow-2xl mb-12">
+          <CardContent className="p-12">
+            <div className="flex flex-col items-center">
+              {/* Microphone Trigger Button */}
               <button
                 onClick={toggleRecording}
-                className={`relative mb-8 transition-all duration-300 ${
-                  isRecording ? 'animate-pulse' : ''
-                }`}
+                disabled={!isCompatible && !isRecording}
+                className={`relative mb-8 transition-all duration-300 ${isRecording ? 'animate-pulse' : ''} ${!isCompatible && !isRecording ? 'opacity-40 cursor-not-allowed' : 'hover:scale-110'}`}
               >
                 <div className={`absolute inset-0 rounded-full blur-2xl transition-all ${
-                  isRecording 
-                    ? 'bg-red-300 opacity-75 scale-125' 
-                    : 'bg-gradient-to-r from-blue-300 to-emerald-300 opacity-50'
+                  isRecording ? 'bg-red-300 opacity-75 scale-125' : 'bg-gradient-to-r from-blue-300 to-emerald-300 opacity-50'
                 }`}></div>
                 <div className={`relative w-32 h-32 rounded-full flex items-center justify-center transition-all ${
-                  isRecording
-                    ? 'bg-gradient-to-r from-red-500 to-rose-600'
-                    : 'bg-gradient-to-r from-blue-600 to-emerald-600'
-                } shadow-2xl hover:scale-110`}>
-                  {isRecording ? (
-                    <MicOff className="size-16 text-white" />
-                  ) : (
-                    <Mic className="size-16 text-white" />
-                  )}
+                  isRecording ? 'bg-gradient-to-r from-red-500 to-rose-600' : 'bg-gradient-to-r from-blue-600 to-emerald-600'
+                } shadow-2xl`}>
+                  {isRecording ? <MicOff className="size-16 text-white" /> : <Mic className="size-16 text-white" />}
                 </div>
               </button>
 
               {recordError && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm max-w-xl text-center font-medium shadow-sm">
                   {recordError}
                 </div>
               )}
-              {/* Status Text */}
-              <div className="text-center mb-8">
+
+              {/* Status Output Box */}
+              <div className="text-center mb-8 w-full">
                 {isRecording ? (
                   <>
                     <p className="text-2xl font-bold text-red-600 mb-2">{t("voice.recording")}</p>
                     <p className="text-slate-600">{t("voice.clickToStop")}</p>
-<<<<<<< HEAD
-=======
-                    {transcript && (
-                      <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200 max-w-2xl mx-auto">
+                    {transcript && isCompatible && (
+                      <div className="mt-4 p-4 bg-emerald-50 rounded-lg border border-emerald-200 max-w-2xl mx-auto shadow-inner">
                         <p className="text-sm text-slate-700 font-medium mb-1">
-                          Transcription ({recognitionRef.current?.lang || selectedLanguage || 'auto'}):
+                          Recorded ({recognitionRef.current?.lang || selectedLanguage || 'auto'}):
                         </p>
-                        <p className="text-slate-600 text-sm">{transcript}</p>
+                        <p className="text-slate-600 text-sm italic">"{transcript}"</p>
                       </div>
                     )}
->>>>>>> local-changes
                   </>
                 ) : hasRecording ? (
                   <>
                     <p className="text-2xl font-bold text-emerald-600 mb-2">{t("voice.recordingComplete")}</p>
                     <p className="text-slate-600">{t("voice.clickAnalyze")}</p>
-<<<<<<< HEAD
-=======
-                    {transcript && (
-                      <div className="mt-4 p-4 bg-emerald-50 rounded-lg border border-emerald-200 max-w-2xl mx-auto">
-                        <p className="text-sm text-slate-700 font-medium mb-1">
-                          Recorded ({recognitionRef.current?.lang || selectedLanguage || 'auto'}):
-                        </p>
-                        <p className="text-slate-600 text-sm">{transcript}</p>
-                      </div>
-                    )}
->>>>>>> local-changes
                   </>
                 ) : (
                   <>
@@ -516,9 +369,9 @@ export function VoiceAnalyzerPage() {
                 )}
               </div>
 
-              {/* Wave Animation */}
+              {/* Wave Animation Block */}
               {isRecording && (
-                <div className="flex items-center gap-2 mb-8">
+                <div className="flex items-center gap-2 mb-8 h-12">
                   {[...Array(5)].map((_, i) => (
                     <div
                       key={i}
@@ -527,58 +380,12 @@ export function VoiceAnalyzerPage() {
                         height: `${Math.random() * 40 + 20}px`,
                         animationDelay: `${i * 0.1}s`,
                       }}
-<<<<<<< HEAD
-                    ></div>
-=======
                     />
->>>>>>> local-changes
                   ))}
                 </div>
               )}
 
-<<<<<<< HEAD
-              {/* Control Buttons */}
-              <div className="flex gap-4">
-                <Button
-                  onClick={toggleRecording}
-                  disabled={analyzing}
-                  className={`px-8 py-3 text-lg font-semibold transition-all ${
-                    isRecording
-                      ? 'bg-red-600 hover:bg-red-700 text-white'
-                      : hasRecording
-                      ? 'bg-gradient-to-r from-emerald-600 to-blue-600 hover:from-emerald-700 hover:to-blue-700 text-white'
-                      : 'bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-700 hover:to-emerald-700 text-white'
-                  }`}
-                >
-                  {isRecording ? (
-                    <div className="flex items-center gap-2">
-                      <MicOff className="size-5" />
-                      {t("voice.stop")}
-                    </div>
-                  ) : hasRecording ? (
-                    <div className="flex items-center gap-2">
-                      <PlayCircle className="size-5" />
-                      {t("voice.analyze")}
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2">
-                      <Mic className="size-5" />
-                      {t("voice.start")}
-                    </div>
-                  )}
-                </Button>
-                {hasRecording && (
-                  <Button
-                    onClick={() => { setAnalysisResult(null); setHasRecording(false); setAudioBlob(null); setTranscript(''); }}
-                    variant="outline"
-                    className="border-slate-300 text-slate-700 hover:bg-slate-50"
-                  >
-                    {t("voice.reset")}
-                  </Button>
-                )}
-              </div>
-=======
-              {/* Action Buttons */}
+              {/* Functional Process Action Grid */}
               <div className="flex gap-4">
                 {hasRecording && !isRecording && (
                   <>
@@ -588,52 +395,51 @@ export function VoiceAnalyzerPage() {
                       onClick={() => { setHasRecording(false); setAudioBlob(null); setAnalysisResult(null); setTranscript(""); }}
                     >
                       <PlayCircle className="size-5 mr-2" />
-                      {t("voice.playRecording")}
+                      {t("voice.reset") || "Reset"}
                     </Button>
                     <Button
                       disabled={analyzing}
                       onClick={handleAnalyze}
-                      className="bg-gradient-to-r from-blue-600 to-emerald-600 text-white"
+                      className="bg-gradient-to-r from-blue-600 to-emerald-600 text-white font-semibold shadow-md px-6 py-2 rounded-lg transition-all"
                     >
                       <Brain className="size-5 mr-2" />
-                      {analyzing ? "..." : t("voice.analyzeSymptoms")}
+                      {analyzing ? "Analyzing..." : t("voice.analyzeSymptoms") || "Analyze Symptoms"}
                     </Button>
                   </>
                 )}
               </div>
+
               {analysisError && (
                 <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
                   {analysisError}
                 </div>
               )}
->>>>>>> local-changes
             </div>
           </CardContent>
         </Card>
 
-        {/* Analysis Results from API */}
+        {/* Analysis Results Layout Board */}
         {analysisResult && (
           <Card className="border-2 border-blue-100 shadow-xl bg-gradient-to-br from-white to-sky-50">
             <CardContent className="p-8">
-              <div className="flex items-center gap-4 mb-8">
-                <div className="bg-gradient-to-r from-blue-600 to-emerald-600 p-4 rounded-xl">
+              <div className="flex flex-col md:flex-row items-start md:items-center gap-4 mb-8">
+                <div className="bg-gradient-to-r from-blue-600 to-emerald-600 p-4 rounded-xl shadow-md">
                   <FileText className="size-8 text-white" />
                 </div>
                 <div>
                   <h2 className="text-3xl font-bold text-slate-800">{t("voice.analysisResults")}</h2>
                   <p className="text-slate-600">{t("voice.aiGeneratedInsights")}</p>
                 </div>
-<<<<<<< HEAD
                 {analysisResult.detectedLanguage && (
-                  <div className="ml-auto">
-                    <div className="flex items-center gap-2 bg-blue-50 px-3 py-2 rounded-lg">
+                  <div className="ml-auto mt-2 md:mt-0">
+                    <div className="flex items-center gap-2 bg-blue-50 px-3 py-2 rounded-lg border border-blue-100">
                       <Globe className="size-4 text-blue-600" />
                       <span className="text-sm font-medium text-blue-700">
                         {SUPPORTED_LANGUAGES.find(l => l.code === analysisResult.detectedLanguage)?.nativeName || analysisResult.detectedLanguage}
                       </span>
                       {analysisResult.confidence && (
-                        <span className="text-xs text-blue-600">
-                          ({Math.round(analysisResult.confidence * 100)}% confidence)
+                        <span className="text-xs text-blue-600 font-bold">
+                          ({Math.round(analysisResult.confidence * 100)}% Match)
                         </span>
                       )}
                     </div>
@@ -641,29 +447,25 @@ export function VoiceAnalyzerPage() {
                 )}
               </div>
 
-              {/* Transcript Section */}
+              {/* Main Transcript Analytics Render Block */}
               {transcript && (
-                <div className="mb-8">
+                <div className="mb-8 animate-fade-in">
                   <h3 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
-                    <FileText className="size-5" />
+                    <FileText className="size-5 text-blue-600" />
                     Voice Transcript
                   </h3>
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                    <p className="text-slate-700 italic">"{transcript}"</p>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 shadow-inner">
+                    <p className="text-slate-700 italic font-medium">"{transcript}"</p>
                   </div>
                 </div>
               )}
 
-=======
-              </div>
-
->>>>>>> local-changes
               <div className="space-y-8">
                 <div>
                   <h3 className="text-xl font-bold text-slate-800 mb-4">{t("voice.detectedSymptoms")}</h3>
                   <div className="flex flex-wrap gap-3">
                     {analysisResult.symptoms.map((symptom, index) => (
-                      <span key={index} className="px-4 py-2 bg-blue-100 text-blue-700 rounded-full font-medium">{symptom}</span>
+                      <span key={index} className="px-4 py-2 bg-blue-100 text-blue-700 rounded-full font-medium shadow-sm">{symptom}</span>
                     ))}
                   </div>
                 </div>
@@ -672,7 +474,7 @@ export function VoiceAnalyzerPage() {
                   <h3 className="text-xl font-bold text-slate-800 mb-4">{t("voice.possibleConditions")}</h3>
                   <div className="space-y-3">
                     {analysisResult.possibleConditions.map((condition, index) => (
-                      <div key={index} className="flex items-center gap-3 p-4 bg-emerald-50 rounded-lg border border-emerald-200">
+                      <div key={index} className="flex items-center gap-3 p-4 bg-emerald-50 rounded-lg border border-emerald-200 shadow-sm">
                         <div className="w-2 h-2 bg-emerald-600 rounded-full"></div>
                         <span className="text-slate-700 font-medium">{condition}</span>
                       </div>
@@ -684,41 +486,43 @@ export function VoiceAnalyzerPage() {
                   <h3 className="text-xl font-bold text-slate-800 mb-4">{t("voice.aiRecommendations")}</h3>
                   <div className="space-y-3">
                     {analysisResult.recommendations.map((rec, index) => (
-                      <div key={index} className="flex items-start gap-3 p-4 bg-white rounded-lg border-2 border-blue-100">
+                      <div key={index} className="flex items-start gap-3 p-4 bg-white rounded-lg border-2 border-blue-100 shadow-sm">
                         <div className="bg-gradient-to-r from-blue-600 to-emerald-600 text-white w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 font-bold">{index + 1}</div>
-                        <span className="text-slate-700">{rec}</span>
+                        <span className="text-slate-700 mt-0.5">{rec}</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-6">
-                  <p className="text-sm text-amber-800"><strong>Important:</strong> {t("voice.disclaimer")}</p>
+                <div className="bg-amber-50 border-2 border-amber-200 rounded-lg p-6 shadow-sm">
+                  <p className="text-sm text-amber-800"><strong>Important Notice:</strong> {t("voice.disclaimer")}</p>
                 </div>
 
-                <div className="flex gap-4">
-<<<<<<< HEAD
-                  <Button className="bg-gradient-to-r from-blue-600 to-emerald-600 text-white">{t("voice.saveToDashboard")}</Button>
-                  <Button variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">{t("voice.shareWithDoctor")}</Button>
-                  <Button variant="outline" className="border-slate-300 text-slate-700 hover:bg-slate-50" onClick={() => { setAnalysisResult(null); setHasRecording(false); setAudioBlob(null); setTranscript(''); }}>{t("voice.newAnalysis")}</Button>
-=======
+                <div className="flex flex-wrap gap-4">
                   <Button 
-                    className="bg-gradient-to-r from-blue-600 to-emerald-600 text-white"
+                    className="bg-gradient-to-r from-blue-600 to-emerald-600 text-white font-semibold px-6 py-2 shadow-md rounded-lg transition-all"
                     onClick={handleSaveToDashboard}
                     disabled={savingToDashboard}
                   >
                     {savingToDashboard ? "Saving..." : t("voice.saveToDashboard")}
                   </Button>
-                  <Button variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50">{t("voice.shareWithDoctor")}</Button>
-                  <Button variant="outline" className="border-slate-300 text-slate-700 hover:bg-slate-50" onClick={() => { setAnalysisResult(null); setHasRecording(false); setAudioBlob(null); setTranscript(""); }}>{t("voice.newAnalysis")}</Button>
->>>>>>> local-changes
+                  <Button variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 font-medium px-6 py-2 rounded-lg">
+                    {t("voice.shareWithDoctor") || "Share with Doctor"}
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="border-slate-300 text-slate-700 hover:bg-slate-50 font-medium px-6 py-2 rounded-lg" 
+                    onClick={() => { setAnalysisResult(null); setHasRecording(false); setAudioBlob(null); setTranscript(""); }}
+                  >
+                    {t("voice.newAnalysis")}
+                  </Button>
                 </div>
               </div>
             </CardContent>
           </Card>
         )}
 
-        {/* How It Works */}
+        {/* Educational Workflow Stepper */}
         <div className="mt-12 grid md:grid-cols-3 gap-6">
           {[
             { step: 1, title: "Record", desc: "Click the microphone and describe your symptoms naturally" },
@@ -727,7 +531,7 @@ export function VoiceAnalyzerPage() {
           ].map((item, index) => (
             <Card key={index} className="border border-emerald-100 hover:border-emerald-300 transition-all shadow-md">
               <CardContent className="p-6 text-center">
-                <div className="bg-gradient-to-r from-blue-600 to-emerald-600 text-white w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4 font-bold text-xl">
+                <div className="bg-gradient-to-r from-blue-600 to-emerald-600 text-white w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4 font-bold text-xl shadow-sm">
                   {item.step}
                 </div>
                 <h3 className="font-bold text-slate-800 text-lg mb-2">{item.title}</h3>
