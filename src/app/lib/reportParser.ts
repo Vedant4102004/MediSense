@@ -9,25 +9,27 @@ const ACCEPTED_TYPES = [
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
   "application/msword", // .doc
-<<<<<<< HEAD
-=======
   "text/plain", // .txt
   "text/rtf", // .rtf
   "application/rtf", // .rtf
   "text/csv", // .csv
   "application/vnd.ms-excel", // .xls
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
->>>>>>> local-changes
   "image/png",
   "image/jpeg",
   "image/jpg",
 ];
-<<<<<<< HEAD
-const ACCEPTED_EXT = [".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg"];
-=======
+
 const ACCEPTED_EXT = [".pdf", ".doc", ".docx", ".txt", ".rtf", ".csv", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"];
->>>>>>> local-changes
 const MAX_SIZE_MB = 10;
+
+/**
+ * Cooperative macro-task scheduler to break execution blocks.
+ * Yields execution control back to the browser's main thread to prevent UI freezing.
+ */
+const yieldToMainThread = (): Promise<void> => {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+};
 
 export function isAcceptedFile(file: File): boolean {
   const ext = "." + (file.name.split(".").pop() ?? "").toLowerCase();
@@ -39,11 +41,10 @@ export function isAcceptedFile(file: File): boolean {
 
 export function validateFile(file: File): { ok: boolean; error?: string } {
   if (!isAcceptedFile(file)) {
-<<<<<<< HEAD
-    return { ok: false, error: "Please upload a PDF, Word document (.pdf, .doc, .docx), or image (.png, .jpg)." };
-=======
-    return { ok: false, error: "Please upload a PDF, Word document (.pdf, .doc, .docx), text file (.txt), spreadsheet (.csv, .xls, .xlsx), or image (.png, .jpg)." };
->>>>>>> local-changes
+    return { 
+      ok: false, 
+      error: "Please upload a PDF, Word document (.pdf, .doc, .docx), text file (.txt), spreadsheet (.csv, .xls, .xlsx), or image (.png, .jpg)." 
+    };
   }
   if (file.size > MAX_SIZE_MB * 1024 * 1024) {
     return { ok: false, error: `File must be under ${MAX_SIZE_MB} MB.` };
@@ -59,12 +60,6 @@ export async function extractTextFromFile(file: File): Promise<string> {
   if (ext === "doc" || ext === "docx") {
     return extractTextFromWord(file);
   }
-<<<<<<< HEAD
-  if (ext === "png" || ext === "jpg" || ext === "jpeg") {
-    return extractTextFromImage(file);
-  }
-  throw new Error("Unsupported file type. Use PDF, Word (.doc, .docx), or image (.png, .jpg).");
-=======
   if (ext === "txt") {
     return extractTextFromText(file);
   }
@@ -78,31 +73,53 @@ export async function extractTextFromFile(file: File): Promise<string> {
     return extractTextFromImage(file);
   }
   throw new Error("Unsupported file type. Use PDF, Word (.doc, .docx), text (.txt), spreadsheet (.csv, .xls, .xlsx), or image (.png, .jpg).");
->>>>>>> local-changes
 }
 
+/**
+ * Asynchronous Refactored PDF text extraction pipeline.
+ * Fixes Issue #3 by implementing cooperative scheduling loops and explicit memory cleanup.
+ */
 async function extractTextFromPdf(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  const numPages = pdf.numPages;
+  let pdf: any = null;
   const parts: string[] = [];
-  for (let i = 1; i <= numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const text = content.items
-      .map((item) => ("str" in item ? item.str : ""))
-      .join(" ");
-    parts.push(text);
+  
+  try {
+    pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const numPages = pdf.numPages;
+    
+    for (let i = 1; i <= numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      
+      const text = content.items
+        .map((item) => ("str" in item ? item.str : ""))
+        .join(" ");
+      
+      parts.push(text);
+      
+      // ✨ CRITICAL: Explicit resource disposal to clear garbage collection references on each single page block
+      page.cleanup();
+      
+      // ⏳ COOPERATIVE SCHEDULING: Yield execution thread dynamically back to browser framework 
+      await yieldToMainThread();
+    }
+    
+    return parts.join("\n\n").trim() || "(No text could be extracted from the PDF.)";
+  } catch (error) {
+    console.error("Error occurred inside document streaming engine logic:", error);
+    throw error;
+  } finally {
+    // Explicit global memory pipeline collection teardown instance run
+    if (pdf) {
+      await pdf.destroy();
+    }
   }
-  return parts.join("\n\n").trim() || "(No text could be extracted from the PDF.)";
 }
 
 async function extractTextFromWord(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
   const result = await mammoth.extractRawText({ arrayBuffer });
-<<<<<<< HEAD
-  return (result.value || "").trim() || "(No text could be extracted from the document.)";
-=======
   return (result.value || "").trim() || "(No text could be extracted from document.)";
 }
 
@@ -111,10 +128,7 @@ async function extractTextFromText(file: File): Promise<string> {
 }
 
 async function extractTextFromRtf(file: File): Promise<string> {
-  // For RTF files, we'll extract text using a simple regex approach
-  // In a production environment, you might want to use a proper RTF parser
   const text = await file.text();
-  // Remove RTF formatting and extract plain text
   const plainText = text
     .replace(/\\[a-zA-Z]+\s*/g, '') // Remove RTF commands
     .replace(/[{}]/g, '') // Remove braces
@@ -129,7 +143,6 @@ async function extractTextFromSpreadsheet(file: File): Promise<string> {
   const text = await file.text();
   
   if (ext === "csv") {
-    // For CSV, convert to readable text format
     const lines = text.split('\n');
     const headers = lines[0]?.split(',') || [];
     const data = lines.slice(1).map(line => line.split(','));
@@ -147,11 +160,8 @@ async function extractTextFromSpreadsheet(file: File): Promise<string> {
     
     return result.trim() || "(No text could be extracted from spreadsheet.)";
   } else {
-    // For Excel files, we'll need a proper Excel parser
-    // For now, return a placeholder indicating Excel content was detected
     return "Excel spreadsheet detected. The file contains tabular data that requires specialized parsing. Please export as CSV for better text extraction.";
   }
->>>>>>> local-changes
 }
 
 async function extractTextFromImage(file: File): Promise<string> {
